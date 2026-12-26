@@ -1,20 +1,22 @@
 name: Build patched Horizon (private-server replay)
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
-        description: horizon-rust/horizon ref (tag or commit)
+        description: horizon-rust/horizon ref
         required: false
         default: main
 
 jobs:
   build:
-    runs-on: ubuntu-24.04   # glibc 2.39, matches Ubuntu 24.04 desktop; no GPU needed
+    runs-on: ubuntu-24.04
     steps:
       - name: Clone Horizon
         run: |
-          git clone --depth 1 --branch "${{ inputs.ref }}" https://github.com/horizon-rust/horizon.git horizon
+          git clone --depth 1 --branch "\${{ inputs.ref || 'main' }}" https://github.com/horizon-rust/horizon.git horizon
           cd horizon
           git rev-parse HEAD > ../commit.txt
 
@@ -22,17 +24,102 @@ jobs:
         run: |
           cd horizon
           git apply /dev/stdin <<'PATCH'
-$(cat /home/groat/.local/share/opencode/files/scripts/horizon-recordable-privacy-patch.diff)
+diff --git a/crates/horizon-client/src/studio/recorder.rs b/crates/horizon-client/src/studio/recorder.rs
+index 31685c5b..d15e777e 100644
+--- a/crates/horizon-client/src/studio/recorder.rs
++++ b/crates/horizon-client/src/studio/recorder.rs
+@@ -351,74 +351,19 @@ impl PacketRecorder for StudioRecorder {
+ /// fresh UUID so the recording cannot link that entity to an account UUID.
+ /// `horizon:attachment_sync` is kept for the recording player under [`RECORDER_UUID`];
+ /// a sync for another player is dropped, and other custom payloads are not persisted.
++/// Private-server build: record every clientbound packet verbatim.
++///
++/// Upstream's privacy filter strips other players' tab-list/skin/cape entries,
++/// plugin custom payloads (FancyNpcs/FancyHolograms), and randomizes AddEntity
++/// UUIDs. On a private server the owner wants faithful replays including NPCs,
++/// skins and capes, so pass every packet through unchanged.
+ fn recordable<'a>(
+-    packet: &play::Clientbound,
++    _packet: &play::Clientbound,
+     packet_id: i32,
+     payload: &'a [u8],
+-    own_player: Option<u128>,
++    _own_player: Option<u128>,
+ ) -> Option<(i32, std::borrow::Cow<'a, [u8]>)> {
+-    use play::Clientbound as P;
+-    use std::borrow::Cow;
+-    match packet {
+-        P::AddEntity(entity) => {
+-            let mut anonymous = entity.clone();
+-            anonymous.uuid = u128::from_be_bytes(generate_secret().ok()?);
+-            let encoded = P::AddEntity(anonymous).encode();
+-            let mut reader = Reader::new(&encoded);
+-            let id = reader.varint().ok()?;
+-            Some((id, Cow::Owned(reader.rest().to_vec())))
+-        }
+-        // Only the recorder's own entry, so the replay's player has the skin it was recorded with.
+-        P::PlayerInfoUpdate(update) => {
+-            let kept = own_entry_update(update, own_player?)?;
+-            let encoded = kept.encode();
+-            let mut reader = Reader::new(&encoded);
+-            let id = reader.varint().ok()?;
+-            Some((id, Cow::Owned(reader.rest().to_vec())))
+-        }
+-        P::CustomPayload(custom)
+-            if custom.channel == horizon_protocol::attachment_sync::CHANNEL =>
+-        {
+-            let mut message = horizon_protocol::attachment_sync::decode(&custom.data).ok()?;
+-            if let horizon_mod_runtime::attachments::Holder::Player(uuid) = message.holder {
+-                if Some(uuid) != own_player {
+-                    return None;
+-                }
+-                message.holder = horizon_mod_runtime::attachments::Holder::Player(RECORDER_UUID);
+-            }
+-            let data = horizon_protocol::attachment_sync::encode(&message).ok()?;
+-            let encoded =
+-                P::CustomPayload(horizon_protocol::packets::configuration::CustomPayload {
+-                    channel: custom.channel.clone(),
+-                    data,
+-                })
+-                .encode();
+-            let mut reader = Reader::new(&encoded);
+-            let id = reader.varint().ok()?;
+-            Some((id, Cow::Owned(reader.rest().to_vec())))
+-        }
+-        P::CookieRequest(_)
+-        | P::CustomChatCompletions(_)
+-        | P::CustomPayload(_)
+-        | P::DeleteChat(_)
+-        | P::Disconnect(_)
+-        | P::DisguisedChat(_)
+-        | P::PlayerChat(_)
+-        | P::PlayerCombatKill(_)
+-        | P::PlayerInfoRemove(_)
+-        | P::ResetScore(_)
+-        | P::ResourcePackPush(_)
+-        | P::ServerLinks(_)
+-        | P::SetPlayerTeam(_)
+-        | P::SetScore(_)
+-        | P::StoreCookie(_)
+-        | P::SystemChat(_)
+-        | P::TabList(_)
+-        | P::TrackedWaypoint(_)
+-        | P::Transfer(_)
+-        | P::Unknown(..) => None,
+-        _ => Some((packet_id, Cow::Borrowed(payload))),
+-    }
++    Some((packet_id, std::borrow::Cow::Borrowed(payload)))
+ }
+ 
+ impl Drop for StudioRecorder {
 PATCH
 
       - name: Build
         working-directory: horizon
         env:
           CARGO_BUILD_JOBS: 4
-          CARGO_PROFILE_FAST_CODEGEN_UNITS: 16
         run: |
-          cargo build --locked --profile fast -p horizon-game \
-            --no-default-features --features horizon-extras
+          cargo build --locked --profile fast -p horizon-game             --no-default-features --features horizon-extras
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
