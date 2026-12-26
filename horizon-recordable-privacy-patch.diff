@@ -1,28 +1,27 @@
 diff --git a/crates/horizon-client/src/studio/recorder.rs b/crates/horizon-client/src/studio/recorder.rs
-index 31685c5b..d15e777e 100644
+index 31685c5b..14e572d0 100644
 --- a/crates/horizon-client/src/studio/recorder.rs
 +++ b/crates/horizon-client/src/studio/recorder.rs
-@@ -351,74 +351,19 @@ impl PacketRecorder for StudioRecorder {
+@@ -351,73 +351,22 @@ impl PacketRecorder for StudioRecorder {
  /// fresh UUID so the recording cannot link that entity to an account UUID.
  /// `horizon:attachment_sync` is kept for the recording player under [`RECORDER_UUID`];
  /// a sync for another player is dropped, and other custom payloads are not persisted.
-+/// Private-server build: record every clientbound packet verbatim.
++/// Private-server build: record every clientbound packet except chat.
 +///
-+/// Upstream's privacy filter strips other players' tab-list/skin/cape entries,
-+/// plugin custom payloads (FancyNpcs/FancyHolograms), and randomizes AddEntity
-+/// UUIDs. On a private server the owner wants faithful replays including NPCs,
-+/// skins and capes, so pass every packet through unchanged.
++/// Keeping all packets preserves FancyNpcs entities, other players' skins/capes
++/// and plugin custom payloads in the .mcpr. Chat packets are still dropped because
++/// Horizon's replay client validates chat sequence numbers and disconnects on any
++/// packet loss or reordering from the network (common on long sessions).
  fn recordable<'a>(
--    packet: &play::Clientbound,
-+    _packet: &play::Clientbound,
+     packet: &play::Clientbound,
      packet_id: i32,
      payload: &'a [u8],
 -    own_player: Option<u128>,
 +    _own_player: Option<u128>,
  ) -> Option<(i32, std::borrow::Cow<'a, [u8]>)> {
--    use play::Clientbound as P;
+     use play::Clientbound as P;
 -    use std::borrow::Cow;
--    match packet {
+     match packet {
 -        P::AddEntity(entity) => {
 -            let mut anonymous = entity.clone();
 -            anonymous.uuid = u128::from_be_bytes(generate_secret().ok()?);
@@ -81,8 +80,7 @@ index 31685c5b..d15e777e 100644
 -        | P::Transfer(_)
 -        | P::Unknown(..) => None,
 -        _ => Some((packet_id, Cow::Borrowed(payload))),
--    }
-+    Some((packet_id, std::borrow::Cow::Borrowed(payload)))
++        P::PlayerChat(_) | P::DisguisedChat(_) | P::SystemChat(_) | P::DeleteChat(_) => None,
++        _ => Some((packet_id, std::borrow::Cow::Borrowed(payload))),
+     }
  }
- 
- impl Drop for StudioRecorder {
