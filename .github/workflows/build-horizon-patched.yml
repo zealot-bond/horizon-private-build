@@ -107,14 +107,13 @@ jobs:
            }
            
            impl Drop for StudioRecorder {
-PATCH
+          PATCH
 
       - name: Build
         working-directory: horizon
         env:
           CARGO_BUILD_JOBS: 4
-        run: |
-          cargo build --locked --profile fast -p horizon-game             --no-default-features --features horizon-extras
+        run: cargo build --locked --profile fast -p horizon-game --no-default-features --features horizon-extras
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
