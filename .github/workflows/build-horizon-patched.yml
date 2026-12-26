@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Clone Horizon
         run: |
-          git clone --depth 1 --branch "\${{ inputs.ref || 'main' }}" https://github.com/horizon-rust/horizon.git horizon
+          git clone --depth 1 --branch "${{ inputs.ref || 'main' }}" https://github.com/horizon-rust/horizon.git horizon
           cd horizon
           git rev-parse HEAD > ../commit.txt
 
