@@ -61,16 +61,16 @@ EOF
 export XDG_RUNTIME_DIR="$HOME_DIR/xdg"
 export SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0
 echo "=== LAUNCH $(date -u +%T) ==="
-"$BIN" --offscreen --control --game-dir "$GAME" --home "$HOME_DIR" --resources "$RES" --width 1280 --height 720 > "$HOME_DIR/client.log" 2>&1 &
+"$BIN" --offscreen --control --control-socket "$HOME_DIR/xdg/horizon-control.sock" --game-dir "$GAME" --home "$HOME_DIR" --resources "$RES" --width 1280 --height 720 > "$HOME_DIR/client.log" 2>&1 &
 for n in $(seq 1 120); do
-  st=$("$CTL" status 2>&1 || true)
+  st=$("$CTL" --socket "$HOME_DIR/xdg/horizon-control.sock" status 2>&1 || true)
   if ! echo "$st" | grep -q '"error"'; then echo "READY $n s"; break; fi
   sleep 1
 done
 echo "=== OPEN REPLAY ==="
 "$CTL" command "studio replay open $GAME/recordings/input_recording.mcpr"
 sleep 10
-echo "=== STATUS ==="; "$CTL" status | head -c 300
+echo "=== STATUS ==="; "$CTL" --socket "$HOME_DIR/xdg/horizon-control.sock" status | head -c 300
 if [ "$MODE" = "bench" ]; then
   "$CTL" export start hd_bench --size 1080x1920 --fps 60 --format encoder --frames "$FRAMES" --no-settle
   NAME=hd_bench
