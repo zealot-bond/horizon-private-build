@@ -28,7 +28,7 @@ jobs:
         run: python3 scripts/fetch_mc.py mc
       - name: Clone and build Horizon
         run: |
-          git clone --depth 1 --branch main https://github.com/horizon-rust/horizon.git horizon
+          git clone --depth 1 https://github.com/horizon-rust/horizon.git horizon && cd horizon && git fetch --depth 1 origin dd4f6fd976d7fa3789da6a26847d2b65ddd686fa && git checkout -q FETCH_HEAD && cd ..
           cd horizon
           git apply ../horizon-recordable-privacy-patch.diff
           cargo build --locked --profile fast -p horizon-game --no-default-features --features horizon-extras
