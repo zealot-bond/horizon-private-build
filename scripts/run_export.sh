@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set +e
 GAME="$1"; HOME_DIR="$2"; RES="$3"; BIN="$4"; CTL="$5"; MODE="$6"; FRAMES="$7"
 mkdir -p "$GAME/recordings" "$GAME/shaderpacks" "$HOME_DIR/xdg"
 cp input/recording_clean.mcpr "$GAME/recordings/input_recording.mcpr"
@@ -68,7 +68,7 @@ for n in $(seq 1 120); do
   sleep 1
 done
 echo "=== OPEN REPLAY ==="
-"$CTL" command "studio replay open $GAME/recordings/input_recording.mcpr"
+"$CTL" command "studio replay open $GAME/recordings/input_recording.mcpr" || echo "REPLAY_OPEN_FAILED"
 sleep 10
 echo "=== STATUS ==="; "$CTL" --socket "$HOME_DIR/xdg/horizon-control.sock" status | head -c 300
 if [ "$MODE" = "bench" ]; then
