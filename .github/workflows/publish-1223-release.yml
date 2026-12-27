@@ -20,14 +20,16 @@ jobs:
           curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             -o artifact.zip "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/17967976101/zip"
           unzip -o artifact.zip -d out
+          cp out/horizon/target/fast/horizon-client out/horizon-client
           ls -lah out
-          sha256sum out/horizon-client || true
+          sha256sum out/horizon-client
       - name: Create release and upload client
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           TAG=horizon-1223-bd23d41
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Horizon patched 12-23 client (chat-only privacy)" --notes "Prebuilt patched horizon-client for the 12-23 nightly (chat packets dropped, everything else kept). Used for headless Complementary shader replay renders."
-          gh release upload "$TAG" out/horizon-client out/commit.txt --clobber
-          gh release view "$TAG" --json assets --jq '.assets[] | [.name, .size, .url] | @tsv'
+          REPO=zealot-bond/horizon-private-build
+          gh -R "$REPO" release view "$TAG" >/dev/null 2>&1 || gh -R "$REPO" release create "$TAG" --title "Horizon patched 12-23 client (chat-only privacy)" --notes "Prebuilt patched horizon-client for the 12-23 nightly (chat packets dropped, everything else kept). Used for headless Complementary shader replay renders."
+          gh -R "$REPO" release upload "$TAG" out/horizon-client out/commit.txt --clobber
+          gh -R "$REPO" release view "$TAG" --json assets --jq '.assets[] | [.name, .size, .url] | @tsv'
