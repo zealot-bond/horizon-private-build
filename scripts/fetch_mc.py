@@ -14,7 +14,7 @@ v=next(x for x in man["versions"] if x["id"]=="26.4.1")
 vj=json.loads(get(v["url"])); vid=vj["id"]
 os.makedirs(f"{ROOT}/versions/{vid}",exist_ok=True)
 open(f"{ROOT}/versions/{vid}/{vid}.json","wb").write(json.dumps(vj).encode())
-jobs=[(vj["downloads"]["client"]["url"],f"{ROOT}/versions/{vid}/{vid}.jar")]
+jobs=[(vj["downloads"]["client"]["url"],f"{ROOT}/versions/{vid}/{vid}.jar"),(vj["downloads"]["server"]["url"],f"{ROOT}/server.jar")]
 for lib in vj["libraries"]:
     rules=lib.get("rules",[])
     ok=True
