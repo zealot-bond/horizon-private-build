@@ -1,0 +1,31 @@
+name: Build patched Horizon 12-23 (holograms + NPC skins)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone Horizon 12-23 source
+        run: |
+          git clone --depth 1 --branch nightly-source/2026-12-23-4d72ee1 https://github.com/horizon-rust/horizon.git horizon
+          cd horizon
+          git rev-parse HEAD > ../commit.txt
+          git apply ../horizon-recordable-privacy-patch.diff
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: horizon -> target
+          key: nightly-1223
+      - name: Build
+        working-directory: horizon
+        env:
+          CARGO_BUILD_JOBS: 4
+        run: cargo build --locked --profile fast -p horizon-game --no-default-features --features horizon-extras
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horizon-client-patched-1223
+          path: |
+            horizon/target/fast/horizon-client
+            commit.txt
