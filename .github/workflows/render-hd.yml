@@ -1,0 +1,52 @@
+name: Render HD Complementary replay on Actions
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: bench or full
+        required: false
+        default: bench
+      frames:
+        description: bench frame count
+        required: false
+        default: '60'
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Mesa software OpenGL and Xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1-mesa
+      - name: Fetch Minecraft 26.4.1 from Mojang
+        run: python3 scripts/fetch_mc.py mc
+      - name: Clone and build Horizon
+        run: |
+          git clone --depth 1 --branch main https://github.com/horizon-rust/horizon.git horizon
+          cd horizon
+          git apply ../horizon-recordable-privacy-patch.diff
+          cargo build --locked --profile fast -p horizon-game --no-default-features --features horizon-extras
+          cargo build --locked --profile fast -p horizon-ctl -p horizon-prepare
+          ./target/fast/horizon-prepare --prepare --minecraft-dir ../mc --java-home "$JAVA_HOME" --output ../resources
+      - name: Render
+        run: |
+          chmod +x scripts/run_export.sh
+          xvfb-run -a -s "-screen 0 1280x720x24" bash scripts/run_export.sh \
+            "$PWD/game" "$PWD/game_home" "$PWD/resources" \
+            "$PWD/horizon/target/fast/horizon-client" \
+            "$PWD/horizon/target/fast/horizon-ctl" \
+            "${{ inputs.mode || 'bench' }}" "${{ inputs.frames || '60' }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hd-render-${{ inputs.mode || 'bench' }}
+          path: |
+            out/video.mp4
+            game_home/client.log
+            game/exports/*/export.json
