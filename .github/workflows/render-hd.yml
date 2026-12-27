@@ -23,7 +23,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install Mesa software OpenGL and Xvfb
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1-mesa
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1
       - name: Fetch Minecraft 26.4.1 from Mojang
         run: python3 scripts/fetch_mc.py mc
       - name: Clone and build Horizon
