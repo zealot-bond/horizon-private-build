@@ -23,17 +23,17 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install Mesa software OpenGL and Xvfb
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libegl1-mesa
       - name: Fetch Minecraft 26.4.1 from Mojang
         run: python3 scripts/fetch_mc.py mc
       - name: Clone and build Horizon
         run: |
-          git clone --depth 1 https://github.com/horizon-rust/horizon.git horizon && cd horizon && git fetch --depth 1 origin dd4f6fd976d7fa3789da6a26847d2b65ddd686fa && git checkout -q FETCH_HEAD && cd ..
+          git clone --depth 1 --branch main https://github.com/horizon-rust/horizon.git horizon
           cd horizon
           git apply ../horizon-recordable-privacy-patch.diff
           cargo build --locked --profile fast -p horizon-game --no-default-features --features horizon-extras
           cargo build --locked --profile fast -p horizon-ctl -p horizon-prepare
-          ./target/fast/horizon-prepare --prepare --minecraft-dir ../mc --java-home "$JAVA_HOME" --output ../resources
+          ./target/fast/horizon-prepare --prepare --minecraft-dir ../mc --server-jar ../mc/server.jar --java-home "$JAVA_HOME" --output ../resources
       - name: Render
         run: |
           chmod +x scripts/run_export.sh
