@@ -1,0 +1,69 @@
+name: Render boundary repair clips + 35-frame gap (12 parallel jobs)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include:
+          - { shard: "r13",  start_ms: 12800,  frames: 14 }
+          - { shard: "r26",  start_ms: 25800,  frames: 14 }
+          - { shard: "r39",  start_ms: 38800,  frames: 14 }
+          - { shard: "r52",  start_ms: 51800,  frames: 14 }
+          - { shard: "r65",  start_ms: 64800,  frames: 14 }
+          - { shard: "r78",  start_ms: 77800,  frames: 14 }
+          - { shard: "r91",  start_ms: 90800,  frames: 14 }
+          - { shard: "r104", start_ms: 103800, frames: 14 }
+          - { shard: "r117", start_ms: 116800, frames: 14 }
+          - { shard: "r121", start_ms: 120800, frames: 14 }
+          - { shard: "r125", start_ms: 124800, frames: 14 }
+          - { shard: "gap",  start_ms: 116217, frames: 47 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install Mesa llvmpipe, Xvfb, ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libflite1 mesa-vulkan-drivers libgbm1 ffmpeg
+      - name: Download patched Horizon client
+        run: |
+          mkdir -p bin out
+          curl -fL --retry 5 --retry-delay 2 -o bin/horizon-client https://github.com/zealot-bond/horizon-private-build/releases/download/horizon-1223-bd23d41/horizon-client
+          chmod +x bin/horizon-client
+          echo "bd23d4146c686358cab68da794ebeba78a8c69db590a61976d250d78989be38d  bin/horizon-client" | sha256sum -c -
+      - name: Unpack render root assets
+        run: |
+          tar -xzf render_assets/root.tar.gz -C bin
+          chmod +x bin/horizon-ctl bin/horizon-prepare bin/horizon-client
+      - name: Fetch Minecraft 26.4.1
+        run: python3 scripts/fetch_mc.py mc
+      - name: Prepare Horizon resources
+        run: |
+          ./bin/horizon-prepare --prepare --minecraft-dir mc --server-jar mc/server.jar --java-home "$JAVA_HOME" --output resources
+      - name: Render repair ${{ matrix.shard }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          START_MS: ${{ matrix.start_ms }}
+          FRAMES: ${{ matrix.frames }}
+        run: |
+          echo "Repair \$SHARD start_ms=\$START_MS frames=\$FRAMES"
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 render_assets/render_shard.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repair-${{ matrix.shard }}
+          path: |
+            out/segment_${{ matrix.shard }}.mp4
+            out/export_${{ matrix.shard }}.json
+            out/client_${{ matrix.shard }}.log
+          if-no-files-found: warn
+          retention-days: 1
