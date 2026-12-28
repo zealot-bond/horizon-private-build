@@ -1,0 +1,148 @@
+name: Latest manual2 Flux Shaders fog particles 1080p60 - 20 shards
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - shard: "00"
+            start_ms: 68619
+            frames: 57
+            warmup: 12
+          - shard: "01"
+            start_ms: 69569
+            frames: 57
+            warmup: 12
+          - shard: "02"
+            start_ms: 70519
+            frames: 57
+            warmup: 12
+          - shard: "03"
+            start_ms: 71469
+            frames: 57
+            warmup: 12
+          - shard: "04"
+            start_ms: 72419
+            frames: 57
+            warmup: 12
+          - shard: "05"
+            start_ms: 73369
+            frames: 57
+            warmup: 12
+          - shard: "06"
+            start_ms: 74319
+            frames: 57
+            warmup: 12
+          - shard: "07"
+            start_ms: 75269
+            frames: 57
+            warmup: 12
+          - shard: "08"
+            start_ms: 76219
+            frames: 57
+            warmup: 12
+          - shard: "09"
+            start_ms: 77169
+            frames: 57
+            warmup: 12
+          - shard: "10"
+            start_ms: 78119
+            frames: 57
+            warmup: 12
+          - shard: "11"
+            start_ms: 79069
+            frames: 57
+            warmup: 12
+          - shard: "12"
+            start_ms: 80019
+            frames: 57
+            warmup: 12
+          - shard: "13"
+            start_ms: 80969
+            frames: 57
+            warmup: 12
+          - shard: "14"
+            start_ms: 81919
+            frames: 57
+            warmup: 12
+          - shard: "15"
+            start_ms: 82869
+            frames: 57
+            warmup: 12
+          - shard: "16"
+            start_ms: 83819
+            frames: 57
+            warmup: 12
+          - shard: "17"
+            start_ms: 84769
+            frames: 57
+            warmup: 12
+          - shard: "18"
+            start_ms: 85719
+            frames: 57
+            warmup: 12
+          - shard: "19"
+            start_ms: 86669
+            frames: 57
+            warmup: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install Mesa llvmpipe, Xvfb, ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libflite1 mesa-vulkan-drivers libgbm1 ffmpeg
+      - name: Download patched Horizon client
+        run: |
+          mkdir -p bin out
+          url=https://github.com/zealot-bond/horizon-private-build/releases/download/horizon-1223-bd23d41/horizon-client
+          ok=0
+          for i in 1 2 3 4 5 6 7 8; do
+            if curl -fL --http1.1 --retry 3 --retry-all-errors --retry-delay 3 -A "Mozilla/5.0 horizon-render" -o bin/horizon-client "$url"; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != 1 ]; then
+            curl -fL --http1.1 --retry 5 --retry-all-errors --retry-delay 3 -H "Accept: application/octet-stream" -o bin/horizon-client https://api.github.com/repos/zealot-bond/horizon-private-build/releases/assets/953372244
+          fi
+          chmod +x bin/horizon-client
+          echo "bd23d4146c686358cab68da794ebeba78a8c69db590a61976d250d78989be38d  bin/horizon-client" | sha256sum -c -
+      - name: Unpack render root assets
+        run: |
+          tar -xzf render_assets/root.tar.gz -C bin
+          chmod +x bin/horizon-ctl bin/horizon-prepare bin/horizon-client
+      - name: Fetch Minecraft 26.4.1
+        run: python3 scripts/fetch_mc.py mc
+      - name: Prepare Horizon resources
+        run: |
+          ./bin/horizon-prepare --prepare --minecraft-dir mc --server-jar mc/server.jar --java-home "$JAVA_HOME" --output resources
+      - name: Render shard ${{ matrix.shard }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          START_MS: ${{ matrix.start_ms }}
+          FRAMES: ${{ matrix.frames }}
+          WARMUP_FRAMES: ${{ matrix.warmup }}
+        run: |
+          echo "Shard $SHARD start_ms=$START_MS frames=$FRAMES warmup=$WARMUP_FRAMES"
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 render_assets/render_shard_v3.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: latest20b-${{ matrix.shard }}
+          path: |
+            out/segment_${{ matrix.shard }}.mp4
+            out/export_${{ matrix.shard }}.json
+            out/encoder_${{ matrix.shard }}.log
+            out/client_${{ matrix.shard }}.log
+            out/meta_${{ matrix.shard }}.json
+          if-no-files-found: warn
+          retention-days: 2
