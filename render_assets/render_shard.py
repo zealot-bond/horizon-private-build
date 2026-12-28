@@ -14,7 +14,7 @@ SOCK = Path(f'/tmp/hz_ctl_{SHARD}.sock')
 EXPORT_NAME = f'shard_{SHARD}'
 ATTEMPTS = 3
 
-def log(*a):
+def log(*a, **k):
     print(*a, flush=True)
 
 def run(cmd, timeout=None, env=None, check=False, cwd=None):

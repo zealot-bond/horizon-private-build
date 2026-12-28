@@ -37,7 +37,7 @@ jobs:
       - name: Prepare Horizon resources
         run: |
           ./bin/horizon-prepare --prepare --minecraft-dir mc --server-jar mc/server.jar --java-home "$JAVA_HOME" --output resources
-      - name: Render shard matrix.shard
+      - name: Render shard ${{ matrix.shard }}
         env:
           SHARD: ${{ matrix.shard }}
         run: |
