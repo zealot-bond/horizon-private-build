@@ -1,0 +1,101 @@
+name: Sharded FOV70 Complementary render
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install Mesa llvmpipe, Xvfb, ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libflite1 mesa-vulkan-drivers libgbm1 ffmpeg
+      - name: Download patched Horizon client
+        run: |
+          mkdir -p bin out
+          curl -fL --retry 5 --retry-delay 2 -o bin/horizon-client https://github.com/zealot-bond/horizon-private-build/releases/download/horizon-1223-bd23d41/horizon-client
+          chmod +x bin/horizon-client
+          echo "bd23d4146c686358cab68da794ebeba78a8c69db590a61976d250d78989be38d  bin/horizon-client" | sha256sum -c -
+      - name: Unpack render root assets
+        run: |
+          tar -xzf render_assets/root.tar.gz -C bin
+          chmod +x bin/horizon-ctl bin/horizon-prepare bin/horizon-client
+      - name: Fetch Minecraft 26.4.1
+        run: python3 scripts/fetch_mc.py mc
+      - name: Prepare Horizon resources
+        run: |
+          ./bin/horizon-prepare --prepare --minecraft-dir mc --server-jar mc/server.jar --java-home "$JAVA_HOME" --output resources
+      - name: Render shard matrix.shard
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          START_MS=$((SHARD * 8100))
+          if [ "$SHARD" = "15" ]; then FRAMES=475; else FRAMES=486; fi
+          export START_MS FRAMES
+          echo "Shard $SHARD start_ms=$START_MS frames=$FRAMES"
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 render_assets/render_shard.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: segment-${{ matrix.shard }}
+          path: |
+            out/segment_${{ matrix.shard }}.mp4
+            out/export_${{ matrix.shard }}.json
+            out/encoder_${{ matrix.shard }}.log
+            out/client_${{ matrix.shard }}.log
+          if-no-files-found: warn
+          retention-days: 1
+
+  merge:
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: segment-*
+          path: segments
+          merge-multiple: true
+      - name: Concat segments and verify
+        run: |
+          ls -la segments
+          mkdir -p out
+          rm -f concat.txt
+          for i in $(seq 0 15); do
+            test -s "segments/segment_$i.mp4" || { echo "MISSING segment_$i"; exit 1; }
+            echo "file '$PWD/segments/segment_$i.mp4'" >> concat.txt
+          done
+          ffmpeg -y -f concat -safe 0 -i concat.txt -c copy -movflags +faststart out/face_fov70_complementary_1920x1080_60fps.mp4
+          FFMPEG_CHECK=out/ffmpeg_check.log
+          ffmpeg -v error -i out/face_fov70_complementary_1920x1080_60fps.mp4 -f null - 2> "$FFMPEG_CHECK" || true
+          cat "$FFMPEG_CHECK"
+          N=$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 out/face_fov70_complementary_1920x1080_60fps.mp4)
+          echo "frame_count=$N"
+          if [ "$N" != "7765" ]; then
+            echo "Frame count mismatch, re-encoding concat"
+            ffmpeg -y -f concat -safe 0 -i concat.txt -c:v libx264 -preset medium -crf 14 -pix_fmt yuv420p -r 60 -movflags +faststart out/face_fov70_complementary_1920x1080_60fps_reenc.mp4
+            mv out/face_fov70_complementary_1920x1080_60fps_reenc.mp4 out/face_fov70_complementary_1920x1080_60fps.mp4
+          fi
+          ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,avg_frame_rate,nb_frames,pix_fmt:format=duration,size,bit_rate -of json out/face_fov70_complementary_1920x1080_60fps.mp4 | tee out/ffprobe.json
+          sha256sum out/face_fov70_complementary_1920x1080_60fps.mp4 | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: final-render
+          path: |
+            out/face_fov70_complementary_1920x1080_60fps.mp4
+            out/ffprobe.json
+            out/sha256.txt
+            out/ffmpeg_check.log
+          retention-days: 3
