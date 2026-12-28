@@ -1,0 +1,13 @@
+diff --git a/crates/horizon-client/src/game/network/remote/skins.rs b/crates/horizon-client/src/game/network/remote/skins.rs
+index 9870780..b4e1f5d 100644
+--- a/crates/horizon-client/src/game/network/remote/skins.rs
++++ b/crates/horizon-client/src/game/network/remote/skins.rs
+@@ -304,7 +304,7 @@ impl Game<'_> {
+             // was verified against the profile-property keys, not presence.
+             let skin = {
+                 let mut downloads = self.skin_downloads.borrow_mut();
+-                horizon_client::skins::lookup(&textures, uuid != local, |kind, url| {
++                horizon_client::skins::lookup(&textures, uuid != local && !replay, |kind, url| {
+                     downloads.state(kind, url)
+                 })
+             };
