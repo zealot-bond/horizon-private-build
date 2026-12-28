@@ -106,7 +106,8 @@ def attempt(attempt_no):
             raise RuntimeError('open world failed: ' + out[:500])
         rc, out = ctl('wait-ready', timeout=360)
         log('wait-ready rc', rc, out[:800])
-        if rc != 0 or 'error' in out.lower():
+        wd = parse_json(out) or {}
+        if rc != 0 or wd.get('error'):
             raise RuntimeError('wait-ready failed: ' + out[:500])
         time.sleep(2)
         rc, st = ctl('status', timeout=30)
