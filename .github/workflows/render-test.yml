@@ -31,7 +31,15 @@ jobs:
       - name: Download patched Horizon client
         run: |
           mkdir -p bin out
-          curl -fL --retry 5 --retry-delay 2 -o bin/horizon-client https://github.com/zealot-bond/horizon-private-build/releases/download/horizon-1223-bd23d41/horizon-client
+          url=https://github.com/zealot-bond/horizon-private-build/releases/download/horizon-1223-bd23d41/horizon-client
+          ok=0
+          for i in 1 2 3 4 5 6 7 8; do
+            if curl -fL --http1.1 --retry 3 --retry-all-errors --retry-delay 3 -A "Mozilla/5.0 horizon-render" -o bin/horizon-client "$url"; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != 1 ]; then
+            curl -fL --http1.1 --retry 5 --retry-all-errors --retry-delay 3 -H "Accept: application/octet-stream" -o bin/horizon-client https://api.github.com/repos/zealot-bond/horizon-private-build/releases/assets/953372244
+          fi
           chmod +x bin/horizon-client
           echo "bd23d4146c686358cab68da794ebeba78a8c69db590a61976d250d78989be38d  bin/horizon-client" | sha256sum -c -
       - name: Unpack render root assets

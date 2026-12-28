@@ -175,8 +175,11 @@ def attempt(attempt_no):
             raise RuntimeError('client exited before export')
         exp_dir = game/'exports'/EXPORT_NAME
         if exp_dir.exists(): shutil.rmtree(exp_dir)
-        rc, out = ctl('export', 'start', EXPORT_NAME, '--size', '1920x1080', '--fps', '60',
-                      '--format', 'encoder', '--frames', str(FRAMES), timeout=120)
+        exp_args = ['export', 'start', EXPORT_NAME, '--size', '1920x1080', '--fps', '60',
+                    '--format', 'encoder', '--frames', str(FRAMES)]
+        if os.environ.get('SETTLE') != '1':
+            exp_args.append('--no-settle')
+        rc, out = ctl(*exp_args, timeout=120)
         log('export start rc', rc, out[:800])
         if rc != 0 or ('"active":true' not in out.replace(' ', '') and '"active": true' not in out.replace(' ', '') and '"ok":true' not in out.replace(' ', '')):
             raise RuntimeError('export start failed: ' + out[:600])
@@ -192,7 +195,9 @@ def attempt(attempt_no):
             written = d.get('frames_written') or 0
             if time.time() - t0 - last_log >= 30:
                 last_log = time.time() - t0
-                log(f'export t+{time.time()-t0:.0f}s written={written}/{FRAMES} state={d.get("state")} active={d.get("active")}')
+                rrc, rst = ctl('studio', 'replay', 'status', timeout=30)
+                rj2 = parse_json(rst) or {}
+                log(f'export t+{time.time()-t0:.0f}s written={written}/{FRAMES} state={d.get("state")} active={d.get("active")} rpos={rj2.get("position_ms")} rfin={rj2.get("finished")}')
             if d.get('active') is False or d.get('state') in ('finished','failed','stopped','cancelled'):
                 final_st = d
                 log('export done:', st[:600])
