@@ -4,6 +4,7 @@ from pathlib import Path
 SHARD = os.environ['SHARD']
 START_MS = int(os.environ['START_MS'])
 FRAMES = int(os.environ['FRAMES'])
+WARMUP_FRAMES = int(os.environ.get('WARMUP_FRAMES', '0'))
 BASE = Path.cwd()
 CLIENT = BASE / 'bin/horizon-client'
 CTL = BASE / 'bin/horizon-ctl'
@@ -35,7 +36,7 @@ def setup_game_dir(attempt):
     if home.exists(): shutil.rmtree(home)
     for d in [game/'recordings', game/'shaderpacks', game/'horizon-mods', home/'xdg']:
         d.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(BASE / 'input/face_fov70_final.mcpr', game/'recordings/final_fov70.mcpr')
+    shutil.copy2(BASE / 'input/face_fov50_safe916_final.mcpr', game/'recordings/fov50_safe916.mcpr')
     shutil.copy2(BASE / 'shaderpacks/ComplementaryReimagined_r5.10.1.zip', game/'shaderpacks/ComplementaryReimagined_r5.10.1.zip')
     sp_txt = BASE / 'shaderpacks/ComplementaryReimagined_r5.10.1.zip.txt'
     if sp_txt.exists():
@@ -112,7 +113,7 @@ def attempt(attempt_no):
         time.sleep(2)
         rc, st = ctl('status', timeout=30)
         log('status pre-replay:', st[:800])
-        rc, out = ctl('command', 'replaystudio replay open final_fov70', timeout=180)
+        rc, out = ctl('command', 'replaystudio replay open fov50_safe916', timeout=180)
         log('replay open rc', rc, out[:1200])
         if rc != 0:
             raise RuntimeError('replay open failed: ' + out[:500])
@@ -130,8 +131,13 @@ def attempt(attempt_no):
             log(cmd, '->', rc, out[:500])
         rc, out = ctl('key', 'p', 'tap', timeout=30)
         log('key p ->', rc, out[:300])
-        rc, out = ctl('command', f'replaystudio replay seek {START_MS}', timeout=120)
-        log(f'seek {START_MS} ->', rc, out[:500])
+        warmup_ms = round(WARMUP_FRAMES * 1000.0 / 60.0)
+        seek_ms = START_MS - warmup_ms
+        export_frames = FRAMES + WARMUP_FRAMES
+        if seek_ms < 0:
+            raise RuntimeError(f'negative seek_ms {seek_ms}')
+        rc, out = ctl('command', f'replaystudio replay seek {seek_ms}', timeout=120)
+        log(f'seek {seek_ms} (target {START_MS}, warmup {WARMUP_FRAMES}f={warmup_ms}ms) ->', rc, out[:500])
         if rc != 0:
             raise RuntimeError('replay seek failed: ' + out[:500])
         time.sleep(5)
@@ -167,8 +173,8 @@ def attempt(attempt_no):
         rc, nst = ctl('studio', 'replay', 'status', timeout=30)
         log('native replay status pre-export:', rc, nst[:400])
         rj = parse_json(nst) or {}
-        if rj.get('position_ms') != START_MS:
-            raise RuntimeError(f'replay position drift: expected {START_MS}, got {nst[:300]}')
+        if rj.get('position_ms') != seek_ms:
+            raise RuntimeError(f'replay position drift: expected {seek_ms}, got {nst[:300]}')
         if not rj.get('paused'):
             log('WARN: replay not paused pre-export:', nst[:300])
         if proc.poll() is not None:
@@ -176,7 +182,7 @@ def attempt(attempt_no):
         exp_dir = game/'exports'/EXPORT_NAME
         if exp_dir.exists(): shutil.rmtree(exp_dir)
         exp_args = ['export', 'start', EXPORT_NAME, '--size', '1920x1080', '--fps', '60',
-                    '--format', 'encoder', '--frames', str(FRAMES)]
+                    '--format', 'encoder', '--frames', str(export_frames)]
         if os.environ.get('SETTLE') != '1':
             exp_args.append('--no-settle')
         rc, out = ctl(*exp_args, timeout=120)
@@ -197,7 +203,7 @@ def attempt(attempt_no):
                 last_log = time.time() - t0
                 rrc, rst = ctl('studio', 'replay', 'status', timeout=30)
                 rj2 = parse_json(rst) or {}
-                log(f'export t+{time.time()-t0:.0f}s written={written}/{FRAMES} state={d.get("state")} active={d.get("active")} rpos={rj2.get("position_ms")} rfin={rj2.get("finished")}')
+                log(f'export t+{time.time()-t0:.0f}s written={written}/{export_frames} state={d.get("state")} active={d.get("active")} rpos={rj2.get("position_ms")} rfin={rj2.get("finished")}')
             if d.get('active') is False or d.get('state') in ('finished','failed','stopped','cancelled'):
                 final_st = d
                 log('export done:', st[:600])
@@ -208,7 +214,7 @@ def attempt(attempt_no):
             raise RuntimeError('export state failed: ' + json.dumps(final_st)[:600])
         rc, nst = ctl('studio', 'replay', 'status', timeout=30)
         log('native replay status post-export:', rc, nst[:400])
-        expect_frames = min(FRAMES, max(0, (129411 - START_MS) * 60 // 1000 + 1))
+        expect_frames = min(export_frames, max(0, (129411 - seek_ms) * 60 // 1000 + 1))
         if (final_st.get('frames_written') or 0) != expect_frames:
             log(f'WARN frames_written {final_st.get("frames_written")} != expected {expect_frames}')
         # wait for video file to appear and stabilize
@@ -221,11 +227,29 @@ def attempt(attempt_no):
             raise RuntimeError('video.mp4 missing')
         time.sleep(2)
         dst = OUT/f'segment_{SHARD}.mp4'
-        shutil.copy2(vpath, dst)
+        if WARMUP_FRAMES > 0:
+            # Drop warm-up pre-roll frames and frame-accurately encode the clean segment.
+            ff = shutil.which('ffmpeg') or '/usr/bin/ffmpeg'
+            raw_copy = OUT/f'raw_{SHARD}.mp4'
+            shutil.copy2(vpath, raw_copy)
+            trim_cmd = [ff, '-y', '-v', 'error', '-i', str(raw_copy),
+                        '-vf', f'trim=start_frame={WARMUP_FRAMES},setpts=PTS-STARTPTS',
+                        '-frames:v', str(FRAMES), '-an',
+                        '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', '-pix_fmt', 'yuv420p',
+                        '-r', '60', '-movflags', '+faststart', str(dst)]
+            tr = run(trim_cmd, timeout=600)
+            if tr.returncode != 0 or not dst.exists():
+                raise RuntimeError('trim re-encode failed')
+            raw_copy.unlink(missing_ok=True)
+            log(f'trimmed {WARMUP_FRAMES} warmup frames -> {FRAMES} frames')
+        else:
+            shutil.copy2(vpath, dst)
         for src, prefix in [(exp_dir/'export.json', 'export'), (exp_dir/'encoder.log', 'encoder')]:
             if src.exists():
                 shutil.copy2(src, OUT/f'{prefix}_{SHARD}.json' if prefix == 'export' else OUT/f'{prefix}_{SHARD}.log')
-        log('segment copied:', dst.stat().st_size, 'bytes')
+        meta = {'shard': SHARD, 'start_ms': START_MS, 'seek_ms': seek_ms, 'frames': FRAMES, 'warmup_frames': WARMUP_FRAMES, 'export_frames': export_frames}
+        (OUT/f'meta_{SHARD}.json').write_text(json.dumps(meta, indent=2))
+        log('segment copied:', dst.stat().st_size, 'bytes', meta)
         r = run(['ffprobe','-v','error','-show_entries','stream=codec_name,width,height,r_frame_rate,nb_frames,pix_fmt:format=duration,size','-of','json',str(dst)], timeout=60)
         log('ffprobe:', (r.stdout or '')[:800])
         if proc is not None and proc.poll() is None:
