@@ -1,8 +1,8 @@
 diff --git a/crates/horizon-client/src/studio/recorder.rs b/crates/horizon-client/src/studio/recorder.rs
-index 31685c5b..14e572d0 100644
+index 1bfacba..bc214ad 100644
 --- a/crates/horizon-client/src/studio/recorder.rs
 +++ b/crates/horizon-client/src/studio/recorder.rs
-@@ -351,73 +351,22 @@ impl PacketRecorder for StudioRecorder {
+@@ -351,73 +351,48 @@ impl PacketRecorder for StudioRecorder {
  /// fresh UUID so the recording cannot link that entity to an account UUID.
  /// `horizon:attachment_sync` is kept for the recording player under [`RECORDER_UUID`];
  /// a sync for another player is dropped, and other custom payloads are not persisted.
@@ -31,7 +31,11 @@ index 31685c5b..14e572d0 100644
 -            Some((id, Cow::Owned(reader.rest().to_vec())))
 -        }
 -        // Only the recorder's own entry, so the replay's player has the skin it was recorded with.
--        P::PlayerInfoUpdate(update) => {
++        P::PlayerChat(_) | P::DisguisedChat(_) | P::SystemChat(_) | P::DeleteChat(_) => None,
++        // Keep other players' tab-list entries, but repack their textures unsigned
++        // exactly like the recorder's own entry. Signatures cannot be validated in
++        // replay, and signed entries are what stops remote skins from loading.
+         P::PlayerInfoUpdate(update) => {
 -            let kept = own_entry_update(update, own_player?)?;
 -            let encoded = kept.encode();
 -            let mut reader = Reader::new(&encoded);
@@ -45,9 +49,23 @@ index 31685c5b..14e572d0 100644
 -            if let horizon_mod_runtime::attachments::Holder::Player(uuid) = message.holder {
 -                if Some(uuid) != own_player {
 -                    return None;
--                }
++            let mut kept = update.clone();
++            for entry in &mut kept.entries {
++                entry.chat_session = None;
++                entry.properties.retain(|p| p.name == "textures");
++                for property in &mut entry.properties {
++                    if property.name == "textures" {
++                        let textures = crate::skins::unpack(
++                            &property.value,
++                            crate::skins::Signature::Unsigned,
++                            crate::skins::texture_uris(),
++                        );
++                        property.value = crate::skins::pack(&textures);
++                        property.signature = None;
++                    }
+                 }
 -                message.holder = horizon_mod_runtime::attachments::Holder::Player(RECORDER_UUID);
--            }
+             }
 -            let data = horizon_protocol::attachment_sync::encode(&message).ok()?;
 -            let encoded =
 -                P::CustomPayload(horizon_protocol::packets::configuration::CustomPayload {
@@ -55,10 +73,13 @@ index 31685c5b..14e572d0 100644
 -                    data,
 -                })
 -                .encode();
--            let mut reader = Reader::new(&encoded);
--            let id = reader.varint().ok()?;
++            kept.actions &= !2; // do not replay INITIALIZE_CHAT
++            let encoded = P::PlayerInfoUpdate(kept).encode();
+             let mut reader = Reader::new(&encoded);
+             let id = reader.varint().ok()?;
 -            Some((id, Cow::Owned(reader.rest().to_vec())))
--        }
++            Some((id, std::borrow::Cow::Owned(reader.rest().to_vec())))
+         }
 -        P::CookieRequest(_)
 -        | P::CustomChatCompletions(_)
 -        | P::CustomPayload(_)
@@ -80,7 +101,6 @@ index 31685c5b..14e572d0 100644
 -        | P::Transfer(_)
 -        | P::Unknown(..) => None,
 -        _ => Some((packet_id, Cow::Borrowed(payload))),
-+        P::PlayerChat(_) | P::DisguisedChat(_) | P::SystemChat(_) | P::DeleteChat(_) => None,
 +        _ => Some((packet_id, std::borrow::Cow::Borrowed(payload))),
      }
  }
