@@ -44,7 +44,7 @@ titleBannerMode:off
 emoteKey:key.keyboard.b
 fullbrightKey:key.keyboard.unknown
 shaderPackKey:key.keyboard.equal
-lastShaderPack:ComplementaryReimagined_r5.10.1.zip
+lastShaderPack:FluxShaders_v0.2.3-alpha.zip
 crosshair:true
 crosshairShape:x
 crosshairSize:2

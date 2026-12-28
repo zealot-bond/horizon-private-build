@@ -36,9 +36,9 @@ def setup_game_dir(attempt):
     if home.exists(): shutil.rmtree(home)
     for d in [game/'recordings', game/'shaderpacks', game/'horizon-mods', home/'xdg']:
         d.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(BASE / 'input/face_fov50_safe916_final.mcpr', game/'recordings/fov50_safe916.mcpr')
-    shutil.copy2(BASE / 'shaderpacks/ComplementaryReimagined_r5.10.1.zip', game/'shaderpacks/ComplementaryReimagined_r5.10.1.zip')
-    sp_txt = BASE / 'shaderpacks/ComplementaryReimagined_r5.10.1.zip.txt'
+    shutil.copy2(BASE / 'input/recording_latest_manual.mcpr', game/'recordings/latest_manual.mcpr')
+    shutil.copy2(BASE / 'shaderpacks/FluxShaders_v0.2.3-alpha.zip', game/'shaderpacks/FluxShaders_v0.2.3-alpha.zip')
+    sp_txt = BASE / 'shaderpacks/FluxShaders_v0.2.3-alpha.zip.txt'
     if sp_txt.exists():
         shutil.copy2(sp_txt, game/'shaderpacks/ComplementaryReimagined_r5.10.1.zip.txt')
     shutil.copy2(BASE / 'render_assets/replay_studio.hmod', game/'horizon-mods/replay_studio.hmod')
@@ -113,7 +113,7 @@ def attempt(attempt_no):
         time.sleep(2)
         rc, st = ctl('status', timeout=30)
         log('status pre-replay:', st[:800])
-        rc, out = ctl('command', 'replaystudio replay open fov50_safe916', timeout=180)
+        rc, out = ctl('command', 'replaystudio replay open latest_manual', timeout=180)
         log('replay open rc', rc, out[:1200])
         if rc != 0:
             raise RuntimeError('replay open failed: ' + out[:500])

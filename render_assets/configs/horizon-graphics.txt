@@ -49,7 +49,7 @@ batteryMode:false
 shadowCache:true
 rayTracing:off
 graphicsApi:opengl
-pickedShaderPack:ComplementaryReimagined_r5.10.1.zip
+pickedShaderPack:FluxShaders_v0.2.3-alpha.zip
 batchTranslucent:true
 gpuCulling:true
 parallelTick:off
