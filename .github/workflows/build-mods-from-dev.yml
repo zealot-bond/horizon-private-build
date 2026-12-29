@@ -1,0 +1,72 @@
+name: Build native mods from saved developer base
+
+on:
+  workflow_dispatch:
+    inputs:
+      dev_run:
+        description: GitHub Actions run ID that uploaded developer-base artifact
+        required: true
+      dev_version:
+        description: developer-<hash> version name
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install launcher 0.2.154
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libxkbcommon-x11-0 libgtk-3-0 libasound2t64 libgbm1 libx11-xcb1 libxcb-xinerama0 libxcb-cursor0 libasound2-dev libudev-dev pkg-config build-essential xvfb
+          curl -fsSL "https://github.com/horizon-rust/horizon/releases/download/launcher%400.2.154/horizon-launcher-linux-x86_64.tar.gz" -o /tmp/launcher.tar.gz
+          tar -xzf /tmp/launcher.tar.gz -C /tmp
+          mkdir -p ~/.local/bin
+          install -m755 /tmp/horizon-launcher ~/.local/bin/horizon-launcher
+          horizon-launcher --version
+      - name: Download developer base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEV_RUN: ${{ inputs.dev_run }}
+          DEV_VER: ${{ inputs.dev_version }}
+        run: |
+          AID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${{ github.repository }}/actions/runs/$DEV_RUN/artifacts" | python3 -c "import json,sys; print([a['id'] for a in json.load(sys.stdin)['artifacts'] if a['name']=='developer-base'][0])")
+          curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o dev.zip
+          unzip -o -q dev.zip
+          tar -xzf developer-base.tar.gz -C ~/.local/share/horizon-launcher/versions
+          ls -la ~/.local/share/horizon-launcher/versions/"$DEV_VER" | head
+      - name: Build native mods
+        env:
+          DEV_VER: ${{ inputs.dev_version }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p ~/.local/share/horizon ~/.local/share/horizon-native-mod-src
+          cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
+          rm -rf ~/.local/share/horizon-native-mod-src/zoom
+          DEV_COMMIT=$(git rev-parse HEAD)
+          for f in ~/.local/share/horizon-native-mod-src/*/horizon-mod.toml; do
+            sed -i "s/^horizon = .*/horizon = \"$DEV_COMMIT\"/" "$f"
+          done
+          cat > ~/.local/share/horizon/horizon-mods.txt <<'MODS'
+          mod.appleskin_hzn:true
+          mod.freecam_plus:true
+          mod.gamma:true
+          mod.mousewheelie:true
+          mod.perspective_mod_redux:true
+          mod.replay_studio:true
+          mod.zoom:true
+          MODS
+          export HORIZON_HOME="$HOME/.local/share/horizon"
+          horizon-launcher native-build ~/.local/share/horizon-native-mod-src --version "$DEV_VER" --trust-native-code -v
+          VER=$(ls -td ~/.local/share/horizon-launcher/versions/native-* | head -1 | xargs basename)
+          echo "VERSION=$VER" > version.txt
+          echo "$VER"
+          tar -czf combined-native.tar.gz -C ~/.local/share/horizon-launcher/versions "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-native
+          path: |
+            combined-native.tar.gz
+            version.txt
+          retention-days: 2
