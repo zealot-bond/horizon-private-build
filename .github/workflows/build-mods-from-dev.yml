@@ -41,7 +41,7 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           python3 scripts/fetch_mc.py mc
-          horizon-launcher prepare --version "${{ inputs.dev_version }}" --minecraft mc
+          horizon-launcher prepare --version "${{ inputs.dev_version }}" --minecraft "$PWD/mc"
       - name: Build native mods
         env:
           DEV_VER: ${{ inputs.dev_version }}
