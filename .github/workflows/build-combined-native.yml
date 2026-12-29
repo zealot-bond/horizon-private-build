@@ -16,12 +16,15 @@ jobs:
       - name: Install launcher 0.2.154
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libxkbcommon-x11-0 libgtk-3-0 libasound2t64 libgbm1 libx11-xcb1 libxcb-xinerama0 libxcb-cursor0
+          sudo apt-get install -y -qq --no-install-recommends libxkbcommon-x11-0 libgtk-3-0 libasound2t64 libgbm1 libx11-xcb1 libxcb-xinerama0 libxcb-cursor0 libasound2-dev libudev-dev pkg-config build-essential
           curl -fsSL "https://github.com/horizon-rust/horizon/releases/download/launcher%400.2.154/horizon-launcher-linux-x86_64.tar.gz" -o /tmp/launcher.tar.gz
           tar -xzf /tmp/launcher.tar.gz -C /tmp
           mkdir -p ~/.local/bin
           install -m755 /tmp/horizon-launcher ~/.local/bin/horizon-launcher
           horizon-launcher --version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: horizon -> target
       - name: Clone patched Horizon 12-23 source
         run: |
           git clone -q --depth 1 --branch nightly-source/2026-12-23-4d72ee1 https://github.com/horizon-rust/horizon.git horizon
