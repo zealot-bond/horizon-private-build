@@ -76,6 +76,11 @@ jobs:
           mkdir -p ~/.local/share/horizon ~/.local/share/horizon-native-mod-src
           cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
           rm -rf ~/.local/share/horizon-native-mod-src/zoom
+          DEV_COMMIT=$(cat ../commit.txt)
+          for f in ~/.local/share/horizon-native-mod-src/*/horizon-mod.toml; do
+            sed -i "s/^horizon = .*/horizon = "$DEV_COMMIT"/" "$f"
+          done
+          grep -H '^horizon =' ~/.local/share/horizon-native-mod-src/*/horizon-mod.toml
           cat > ~/.local/share/horizon/horizon-mods.txt <<'MODS'
           mod.appleskin_hzn:true
           mod.freecam_plus:true
