@@ -22,10 +22,6 @@ jobs:
           mkdir -p ~/.local/bin
           install -m755 /tmp/horizon-launcher ~/.local/bin/horizon-launcher
           horizon-launcher --version
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: horizon -> target
-          save-always: true
       - name: Clone patched Horizon 12-23 source
         run: |
           git clone -q --depth 1 --branch nightly-source/2026-12-23-4d72ee1 https://github.com/horizon-rust/horizon.git horizon
@@ -37,6 +33,10 @@ jobs:
           git apply ../horizon-f8-budget-patch.diff
           git add -A && git commit -qm "Private-server replay patches + 30s Wasm hook budget"
           git rev-parse HEAD > ../commit.txt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: horizon -> target
+          save-always: true
       - name: Build game and companions
         working-directory: horizon
         env:
@@ -57,11 +57,11 @@ jobs:
           horizon-launcher developer-install . --program "$PWD/target/fast/horizon-client" --trust-unsigned | tee ../dev.out
           DEV=$(grep -oE 'developer-[0-9a-f]+' ../dev.out | tail -1)
           echo "DEV=$DEV"
-          echo "$DEV" > ../dev_version.txt
+          echo "$DEV" > "$GITHUB_WORKSPACE/dev_version.txt"
       - name: Save developer base artifact
         run: |
-          DEV=$(cat ../dev_version.txt)
-          tar -czf developer-base.tar.gz -C /home/runner/.local/share/horizon-launcher/versions "$DEV"
+          DEV=$(cat "$GITHUB_WORKSPACE/dev_version.txt")
+          tar -czf "$GITHUB_WORKSPACE/developer-base.tar.gz" -C /home/runner/.local/share/horizon-launcher/versions "$DEV"
           ls -lh developer-base.tar.gz
       - uses: actions/upload-artifact@v4
         with:
@@ -76,7 +76,7 @@ jobs:
           mkdir -p ~/.local/share/horizon ~/.local/share/horizon-native-mod-src
           cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
           rm -rf ~/.local/share/horizon-native-mod-src/zoom
-          DEV_COMMIT=$(cat ../commit.txt)
+          DEV_COMMIT=$(cat "$GITHUB_WORKSPACE/commit.txt")
           for f in ~/.local/share/horizon-native-mod-src/*/horizon-mod.toml; do
             sed -i "s/^horizon = .*/horizon = "$DEV_COMMIT"/" "$f"
           done
@@ -91,7 +91,7 @@ jobs:
           mod.zoom:true
           MODS
           export HORIZON_HOME="$HOME/.local/share/horizon"
-          DEV=$(cat ../dev_version.txt)
+          DEV=$(cat "$GITHUB_WORKSPACE/dev_version.txt")
           horizon-launcher native-build ~/.local/share/horizon-native-mod-src --version "$DEV" --trust-native-code -v
       - name: Package native version
         run: |
