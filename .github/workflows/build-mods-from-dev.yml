@@ -36,6 +36,11 @@ jobs:
           unzip -o -q dev.zip
           tar -xzf developer-base.tar.gz -C ~/.local/share/horizon-launcher/versions
           ls -la ~/.local/share/horizon-launcher/versions/"$DEV_VER" | head
+      - name: Prepare developer base resources
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          python3 scripts/fetch_mc.py mc
+          horizon-launcher prepare --version "${{ inputs.dev_version }}" --minecraft mc
       - name: Build native mods
         env:
           DEV_VER: ${{ inputs.dev_version }}
