@@ -44,7 +44,7 @@ jobs:
           mkdir -p ~/.local/share/horizon ~/.local/share/horizon-native-mod-src
           cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
           rm -rf ~/.local/share/horizon-native-mod-src/zoom
-          DEV_COMMIT=$(git rev-parse HEAD)
+          DEV_COMMIT=$(cat horizon-patched-commit.txt)
           for f in ~/.local/share/horizon-native-mod-src/*/horizon-mod.toml; do
             sed -i "s/^horizon = .*/horizon = \"$DEV_COMMIT\"/" "$f"
           done
