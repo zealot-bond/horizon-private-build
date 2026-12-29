@@ -58,10 +58,22 @@ jobs:
           DEV=$(grep -oE 'developer-[0-9a-f]+' ../dev.out | tail -1)
           echo "DEV=$DEV"
           echo "$DEV" > ../dev_version.txt
+      - name: Save developer base artifact
+        run: |
+          DEV=$(cat ../dev_version.txt)
+          tar -czf developer-base.tar.gz -C /home/runner/.local/share/horizon-launcher/versions "$DEV"
+          ls -lh developer-base.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: developer-base
+          path: |
+            developer-base.tar.gz
+            dev_version.txt
+          retention-days: 2
       - name: Install native mod sources and build all native mods
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          mkdir -p ~/.local/share/horizon-native-mod-src
+          mkdir -p ~/.local/share/horizon ~/.local/share/horizon-native-mod-src
           cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
           rm -rf ~/.local/share/horizon-native-mod-src/zoom
           cat > ~/.local/share/horizon/horizon-mods.txt <<'MODS'
