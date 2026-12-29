@@ -1,0 +1,11 @@
+mod.appleskin_hzn:true
+mod.freecam_plus:true
+mod.gamma:true
+mod.mousewheelie:true
+mod.perspective_mod_redux:true
+mod.replay_studio:true
+key.freecam_plus.toggle:key.keyboard.left.alt
+key.gamma.toggle:key.keyboard.g
+key.perspective_mod_redux.orbit:key.keyboard.c
+key.replay_studio.open:key.keyboard.f8
+key.zoom.zoom:key.keyboard.x

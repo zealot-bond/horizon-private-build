@@ -1,0 +1,1 @@
+BlurStrength=0.005

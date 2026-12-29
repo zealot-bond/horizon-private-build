@@ -1,0 +1,51 @@
+name: Test local settings MotionBlur-Tunable2 shard
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install Mesa llvmpipe, Xvfb, ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libflite1 mesa-vulkan-drivers libgbm1 ffmpeg
+      - name: Download patched Horizon client (replay skin fix)
+        run: |
+          mkdir -p bin out
+          curl -fL --http1.1 --retry 5 --retry-all-errors --retry-delay 3 -o bin/horizon-client https://github.com/zealot-bond/horizon-private-build/releases/download/horizon-1223-skins/horizon-client
+          chmod +x bin/horizon-client
+      - name: Unpack render root assets
+        run: |
+          tar -xzf render_assets/root.tar.gz -C bin
+          chmod +x bin/horizon-ctl bin/horizon-prepare bin/horizon-client
+      - name: Fetch Minecraft 26.4.1
+        run: python3 scripts/fetch_mc.py mc
+      - name: Prepare Horizon resources
+        run: |
+          ./bin/horizon-prepare --prepare --minecraft-dir mc --server-jar mc/server.jar --java-home "$JAVA_HOME" --output resources
+      - name: Render test shard
+        env:
+          SHARD: "t00"
+          START_MS: "6550"
+          FRAMES: "75"
+          WARMUP_FRAMES: "12"
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 render_assets/render_shard_v6.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: localtest-t00
+          path: |
+            out/segment_t00.mp4
+            out/export_t00.json
+            out/client_t00.log
+          if-no-files-found: warn
+          retention-days: 1
