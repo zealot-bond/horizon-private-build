@@ -34,6 +34,7 @@ jobs:
           AID=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${{ github.repository }}/actions/runs/$DEV_RUN/artifacts" | python3 -c "import json,sys; print([a['id'] for a in json.load(sys.stdin)['artifacts'] if a['name']=='developer-base'][0])")
           curl -sL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/$AID/zip" -o dev.zip
           unzip -o -q dev.zip
+          mkdir -p ~/.local/share/horizon-launcher/versions
           tar -xzf developer-base.tar.gz -C ~/.local/share/horizon-launcher/versions
           ls -la ~/.local/share/horizon-launcher/versions/"$DEV_VER" | head
       - name: Prepare developer base resources
