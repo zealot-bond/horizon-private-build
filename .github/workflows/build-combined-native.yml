@@ -54,14 +54,16 @@ jobs:
         working-directory: horizon
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          horizon-launcher developer-install . --program "$PWD/target/fast/horizon-client" --trust-unsigned
-          cat ~/.local/share/horizon-launcher/instances.json
-          cat ~/.local/share/horizon-launcher/settings.json
+          horizon-launcher developer-install . --program "$PWD/target/fast/horizon-client" --trust-unsigned | tee ../dev.out
+          DEV=$(grep -oE 'developer-[0-9a-f]+' ../dev.out | tail -1)
+          echo "DEV=$DEV"
+          echo "$DEV" > ../dev_version.txt
       - name: Install native mod sources and build all native mods
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           mkdir -p ~/.local/share/horizon-native-mod-src
           cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
+          rm -rf ~/.local/share/horizon-native-mod-src/zoom
           cat > ~/.local/share/horizon/horizon-mods.txt <<'MODS'
           mod.appleskin_hzn:true
           mod.freecam_plus:true
@@ -72,11 +74,11 @@ jobs:
           mod.zoom:true
           MODS
           export HORIZON_HOME="$HOME/.local/share/horizon"
-          horizon-launcher native-build --instance horizon --trust-native-code -v
-          cat ~/.local/share/horizon-launcher/instances.json
+          DEV=$(cat ../dev_version.txt)
+          horizon-launcher native-build ~/.local/share/horizon-native-mod-src --version "$DEV" --trust-native-code -v
       - name: Package native version
         run: |
-          VER=$(python3 -c "import json;print(json.load(open('/home/runner/.local/share/horizon-launcher/instances.json'))['instances']['horizon']['version'])")
+          VER=$(ls -td /home/runner/.local/share/horizon-launcher/versions/native-* | head -1 | xargs basename)
           echo "VERSION=$VER" > version.txt
           tar -czf combined-native.tar.gz -C /home/runner/.local/share/horizon-launcher/versions "$VER"
           ls -lh combined-native.tar.gz
