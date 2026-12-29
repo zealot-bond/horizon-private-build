@@ -73,3 +73,4 @@ jobs:
             version.txt
             commit.txt
           retention-days: 2
+# trigger refresh
