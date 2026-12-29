@@ -55,14 +55,14 @@ jobs:
           mkdir -p ~/.local/share/horizon-native-mod-src
           cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
           cat > ~/.local/share/horizon/horizon-mods.txt <<'MODS'
-mod.appleskin_hzn:true
-mod.freecam_plus:true
-mod.gamma:true
-mod.mousewheelie:true
-mod.perspective_mod_redux:true
-mod.replay_studio:true
-mod.zoom:true
-MODS
+          mod.appleskin_hzn:true
+          mod.freecam_plus:true
+          mod.gamma:true
+          mod.mousewheelie:true
+          mod.perspective_mod_redux:true
+          mod.replay_studio:true
+          mod.zoom:true
+          MODS
           export HORIZON_HOME="$HOME/.local/share/horizon"
           horizon-launcher native-build --instance horizon --trust-native-code -v
           cat ~/.local/share/horizon-launcher/instances.json
