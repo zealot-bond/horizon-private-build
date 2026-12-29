@@ -46,7 +46,7 @@ jobs:
           rm -rf ~/.local/share/horizon-native-mod-src/zoom
           DEV_COMMIT=$(cat horizon-patched-commit.txt)
           for f in ~/.local/share/horizon-native-mod-src/*/horizon-mod.toml; do
-            sed -i "s/^horizon = .*/horizon = \"$DEV_COMMIT\"/" "$f"
+            sed -i "s|^horizon = .*|horizon = $DEV_COMMIT|" "$f"
           done
           cat > ~/.local/share/horizon/horizon-mods.txt <<'MODS'
           mod.appleskin_hzn:true
