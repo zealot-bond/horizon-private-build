@@ -17,6 +17,7 @@ jobs:
         run: |
           curl -fsSL "https://github.com/horizon-rust/horizon/releases/download/launcher%400.2.154/horizon-launcher-linux-x86_64.tar.gz" -o /tmp/launcher.tar.gz
           tar -xzf /tmp/launcher.tar.gz -C /tmp
+          mkdir -p ~/.local/bin
           install -m755 /tmp/horizon-launcher ~/.local/bin/horizon-launcher
           horizon-launcher --version
       - name: Clone patched Horizon 12-23 source
