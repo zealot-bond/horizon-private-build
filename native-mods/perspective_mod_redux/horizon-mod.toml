@@ -1,0 +1,25 @@
+id = "perspective_mod_redux"
+name = "Perspective Mod Redux"
+version = "1.0.0"
+description = "360 degree third person view: hold a key to orbit the camera around your player without turning your body."
+authors = ["Qyaleee"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.4.1"
+horizon = "4d72ee15124290ff73153c4e6ae696e730b69484"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
+
+[[native.mixin]]
+id = "turn"
+target = "horizon_client::game::perspective::Game<'_>::turn_player"
+kind = "HEAD"
+cancellable = true
+helper = "src/mixins/turn.rs"
+bindings = [
+  { name = "xo", ty = "f64", value = "xo" },
+  { name = "yo", ty = "f64", value = "yo" },
+]

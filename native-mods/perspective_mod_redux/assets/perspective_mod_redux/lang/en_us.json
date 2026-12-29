@@ -1,0 +1,5 @@
+{
+  "key.perspective_mod_redux.orbit": "Perspective (hold)",
+  "perspective_mod_redux.setting.distance": "Camera distance",
+  "perspective_mod_redux.setting.distance.tooltip": "How far the camera orbits from your player, in blocks."
+}

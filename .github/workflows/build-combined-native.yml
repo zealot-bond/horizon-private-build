@@ -1,0 +1,75 @@
+name: Build combined native Horizon (patches + native mods)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install launcher 0.2.154
+        run: |
+          curl -fsSL "https://github.com/horizon-rust/horizon/releases/download/launcher%400.2.154/horizon-launcher-linux-x86_64.tar.gz" -o /tmp/launcher.tar.gz
+          tar -xzf /tmp/launcher.tar.gz -C /tmp
+          install -m755 /tmp/horizon-launcher ~/.local/bin/horizon-launcher
+          horizon-launcher --version
+      - name: Clone patched Horizon 12-23 source
+        run: |
+          git clone -q --depth 1 --branch nightly-source/2026-12-23-4d72ee1 https://github.com/horizon-rust/horizon.git horizon
+          cd horizon
+          git config user.name "zealot"
+          git config user.email "zealot@local"
+          git apply ../horizon-recordable-privacy-patch.diff
+          git apply ../horizon-replay-skin-patch.diff
+          git apply ../horizon-f8-budget-patch.diff
+          git add -A && git commit -qm "Private-server replay patches + 30s Wasm hook budget"
+          git rev-parse HEAD > ../commit.txt
+      - name: Build game and companions
+        working-directory: horizon
+        env:
+          CARGO_BUILD_JOBS: 4
+          CARGO_HTTP_TIMEOUT: 120
+          CARGO_NET_RETRY: 6
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          cargo build --locked --profile fast -p horizon-game -p horizon-prepare -p horizon-server
+          cargo build --locked --profile fast -p horizon-ctl --bin horizon-ctl
+          ./target/fast/horizon-prepare compile-exporters --root .
+          ls -la target/fast exporters
+      - name: Developer-install patched base
+        working-directory: horizon
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          horizon-launcher developer-install . --program "$PWD/target/fast/horizon-client" --trust-unsigned
+          cat ~/.local/share/horizon-launcher/instances.json
+          cat ~/.local/share/horizon-launcher/settings.json
+      - name: Install native mod sources and build all native mods
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p ~/.local/share/horizon-native-mod-src
+          cp -r native-mods/* ~/.local/share/horizon-native-mod-src/
+          printf '%s
+' 'mod.appleskin_hzn:true' 'mod.freecam_plus:true' 'mod.gamma:true' 'mod.mousewheelie:true' 'mod.perspective_mod_redux:true' 'mod.replay_studio:true' 'mod.zoom:true' > ~/.local/share/horizon/horizon-mods.txt
+          export HORIZON_HOME="$HOME/.local/share/horizon"
+          horizon-launcher native-build --instance horizon --trust-native-code -v
+          cat ~/.local/share/horizon-launcher/instances.json
+      - name: Package native version
+        run: |
+          VER=$(python3 -c "import json;print(json.load(open('/home/runner/.local/share/horizon-launcher/instances.json'))['instances']['horizon']['version'])")
+          echo "VERSION=$VER" > version.txt
+          tar -czf combined-native.tar.gz -C /home/runner/.local/share/horizon-launcher/versions "$VER"
+          ls -lh combined-native.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-native
+          path: |
+            combined-native.tar.gz
+            version.txt
+            commit.txt
+          retention-days: 2

@@ -1,0 +1,14 @@
+id = "appleskin_hzn"
+name = "AppleSkin (Horizon)"
+version = "0.2.0"
+description = "Shows the saturation hidden behind your hunger bar, and what a food item will restore."
+authors = ["Jorungandr"]
+license = "MIT"
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.4.1"
+horizon = "4d72ee15124290ff73153c4e6ae696e730b69484"
+mixins = "4b21053b491513f3991272cca1898e39889de06c"
