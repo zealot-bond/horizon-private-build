@@ -1,0 +1,159 @@
+name: Local settings Complementary no-MB FOV70 scenes 2+4 - 20 shards
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - shard: "00"
+            start_ms: 6550
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "01"
+            start_ms: 7800
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "02"
+            start_ms: 9050
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "03"
+            start_ms: 10300
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "04"
+            start_ms: 11550
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "05"
+            start_ms: 12800
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "06"
+            start_ms: 14050
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "07"
+            start_ms: 15300
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "08"
+            start_ms: 16550
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "09"
+            start_ms: 17800
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "10"
+            start_ms: 19050
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "11"
+            start_ms: 20300
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "12"
+            start_ms: 21550
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "13"
+            start_ms: 22800
+            frames: 75
+            warmup: 12
+            scene: "2"
+          - shard: "14"
+            start_ms: 24050
+            frames: 59
+            warmup: 12
+            scene: "2"
+          - shard: "15"
+            start_ms: 57033
+            frames: 60
+            warmup: 12
+            scene: "4"
+          - shard: "16"
+            start_ms: 58033
+            frames: 60
+            warmup: 12
+            scene: "4"
+          - shard: "17"
+            start_ms: 59033
+            frames: 60
+            warmup: 12
+            scene: "4"
+          - shard: "18"
+            start_ms: 60033
+            frames: 60
+            warmup: 12
+            scene: "4"
+          - shard: "19"
+            start_ms: 61033
+            frames: 83
+            warmup: 12
+            scene: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install Mesa llvmpipe, Xvfb, ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libflite1 mesa-vulkan-drivers libgbm1 ffmpeg
+      - name: Download patched Horizon client (replay skin fix)
+        run: |
+          mkdir -p bin out
+          curl -fL --http1.1 --retry 5 --retry-all-errors --retry-delay 3 -o bin/horizon-client https://github.com/zealot-bond/horizon-private-build/releases/download/horizon-1223-skins/horizon-client
+          chmod +x bin/horizon-client
+      - name: Unpack render root assets
+        run: |
+          tar -xzf render_assets/root.tar.gz -C bin
+          chmod +x bin/horizon-ctl bin/horizon-prepare bin/horizon-client
+      - name: Fetch Minecraft 26.4.1
+        run: python3 scripts/fetch_mc.py mc
+      - name: Prepare Horizon resources
+        run: |
+          ./bin/horizon-prepare --prepare --minecraft-dir mc --server-jar mc/server.jar --java-home "$JAVA_HOME" --output resources
+      - name: Render shard ${{ matrix.shard }} (scene ${{ matrix.scene }})
+        env:
+          SHARD: ${{ matrix.shard }}
+          START_MS: ${{ matrix.start_ms }}
+          FRAMES: ${{ matrix.frames }}
+          WARMUP_FRAMES: ${{ matrix.warmup }}
+        run: |
+          echo "Shard $SHARD scene=${{ matrix.scene }} start_ms=$START_MS frames=$FRAMES warmup=$WARMUP_FRAMES"
+          xvfb-run -a -s "-screen 0 1920x1080x24" python3 render_assets/render_shard_v7.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local24c-${{ matrix.shard }}
+          path: |
+            out/segment_${{ matrix.shard }}.mp4
+            out/export_${{ matrix.shard }}.json
+            out/encoder_${{ matrix.shard }}.log
+            out/client_${{ matrix.shard }}.log
+            out/meta_${{ matrix.shard }}.json
+          if-no-files-found: warn
+          retention-days: 2
