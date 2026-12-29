@@ -27,7 +27,7 @@ skipModdedSplashesIfVanillaModified:true
 hideBlockParticles:true
 chatAnimation:true
 chatIndicator:true
-noAi:true
+noAi:false
 agentControl:false
 reproKeys:false
 splitscreen:false
