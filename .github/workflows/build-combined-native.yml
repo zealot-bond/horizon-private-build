@@ -46,7 +46,7 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           cargo build --locked --profile fast -p horizon-game -p horizon-prepare -p horizon-server
           cargo build --locked --profile fast -p horizon-ctl --bin horizon-ctl
-          ./target/fast/horizon-prepare compile-exporters --root .
+          cp -r ../exporters-1223 exporters
           ls -la target/fast exporters
       - name: Developer-install patched base
         working-directory: horizon
