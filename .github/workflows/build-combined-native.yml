@@ -25,6 +25,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: horizon -> target
+          save-always: true
       - name: Clone patched Horizon 12-23 source
         run: |
           git clone -q --depth 1 --branch nightly-source/2026-12-23-4d72ee1 https://github.com/horizon-rust/horizon.git horizon
@@ -47,6 +48,7 @@ jobs:
           cargo build --locked --profile fast -p horizon-game -p horizon-prepare -p horizon-server
           cargo build --locked --profile fast -p horizon-ctl --bin horizon-ctl
           cp -r ../exporters-1223 exporters
+          cargo run --locked -p cargo-horizon-mod -- wasm-std target/fast/horizon-wasm-std.wasm
           ls -la target/fast exporters
       - name: Developer-install patched base
         working-directory: horizon
