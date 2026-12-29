@@ -9,9 +9,9 @@ def dl(job):
     data=get(url)
     with open(path,"wb") as f: f.write(data)
     return len(data)
-man=json.loads(get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))
-v=next(x for x in man["versions"] if x["id"]=="26.4.1")
-vj=json.loads(get(v["url"])); vid=vj["id"]
+# Horizon 12-23 knows this exact 26.4.1 manifest; current Mojang manifest republished it.
+vj=json.loads(get("https://piston-meta.mojang.com/v1/packages/2e78ccd27d8b41f8450ba452a9d47689ee544578/26.4.1.json"))
+vid=vj["id"]
 os.makedirs(f"{ROOT}/versions/{vid}",exist_ok=True)
 open(f"{ROOT}/versions/{vid}/{vid}.json","wb").write(json.dumps(vj).encode())
 jobs=[(vj["downloads"]["client"]["url"],f"{ROOT}/versions/{vid}/{vid}.jar"),(vj["downloads"]["server"]["url"],f"{ROOT}/server.jar")]
