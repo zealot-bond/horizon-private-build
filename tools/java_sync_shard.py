@@ -7,13 +7,11 @@ def poly(p0,p1,p2,p3,u,alpha=0.5):
 
 def unwrap(vals,bound=None):
     if bound is None: return list(vals)
-    out=[]; last=None; off=0; half=bound/2
+    out=[]; prev=vals[0]; half=bound/2
     for v in vals:
-        m=v-math.floor(v/bound)*bound
-        if last is None: off=math.floor(v/bound); out.append(m); last=m; continue
-        if abs(m-last)>half:
-            off += -1 if last<half else 1
-        out.append(m+off*bound); last=m
+        while v-prev>half: v-=bound
+        while v-prev<-half: v+=bound
+        out.append(v); prev=v
     return out
 
 def build_eval(orig_kfs):
