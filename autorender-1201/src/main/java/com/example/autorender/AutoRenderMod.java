@@ -136,7 +136,19 @@ public class AutoRenderMod implements ClientModInitializer {
     private File renderTimeline() throws Exception {
         // 1. ReplayFile -> timelines map
         Object replayFile = invokeFirst(replayHandler, "getReplayFile", "getReplay");
-        Object timelinesObj = invokeFirst(replayFile, "getTimelines");
+        Object timelinesObj = null;
+        Method gt = findMethod(replayFile.getClass(), "getTimelines");
+        if (gt != null) {
+            timelinesObj = gt.invoke(replayFile);
+        } else {
+            for (Method m : replayFile.getClass().getMethods()) {
+                if (m.getName().equals("getTimelines") && m.getParameterCount() == 1) {
+                    Object reg = m.getParameterTypes()[0].getDeclaredConstructor().newInstance();
+                    timelinesObj = m.invoke(replayFile, reg);
+                    break;
+                }
+            }
+        }
         if (!(timelinesObj instanceof Map<?, ?> timelines) || timelines.isEmpty()) {
             throw new IllegalStateException("Koi saved timeline nahi mila .mcpr me — "
                     + "laptop pe ReplayMod me timeline SAVE kiya tha?");
