@@ -38,7 +38,7 @@ def build_eval(orig_kfs):
         return [val(pos[j]) for j in range(3)], [val(rot[j]) for j in range(3)]
     return eval_at
 
-def main(src,outdir,nshards=19,fps=60,extra=2,total_frames=604,sample_ms=50):
+def main(src,outdir,nshards=19,fps=60,pre=12,post=2,total_frames=604,sample_ms=50):
     os.makedirs(outdir,exist_ok=True)
     z=zipfile.ZipFile(src)
     tl=json.loads(z.read('timelines.json'))
@@ -51,7 +51,7 @@ def main(src,outdir,nshards=19,fps=60,extra=2,total_frames=604,sample_ms=50):
     counts=[per+(1 if i<rem else 0) for i in range(nshards)]
     f0=0
     for k,n in enumerate(counts):
-        rs=ts0+(f0-extra)*1000/fps; re=ts0+(f0+n+extra)*1000/fps; dur=re-rs
+        rs=ts0+(f0-pre)*1000/fps; re=ts0+(f0+n+post)*1000/fps; dur=re-rs
         ts_ms=list(range(0,int(round(dur)),sample_ms))
         if not ts_ms or ts_ms[-1]!=round(dur): ts_ms.append(round(dur))
         ckeys=[]
@@ -70,7 +70,7 @@ def main(src,outdir,nshards=19,fps=60,extra=2,total_frames=604,sample_ms=50):
                 elif item.filename=='markers.json': data=b'[]'
                 else: data=z.read(item.filename)
                 zo.writestr(copy.copy(item),data)
-        print(name,'target',n,'render',n+2*extra,'dur',round(dur),'ckeys',len(ckeys))
+        print(name,'target',n,'render',n+pre+post,'dur',round(dur),'ckeys',len(ckeys))
         f0+=n
     z.close()
 
