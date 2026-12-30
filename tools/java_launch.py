@@ -19,6 +19,9 @@ def collect(d):
         dl=lib.get('downloads',{})
         art=dl.get('artifact')
         if art: libs.append(os.path.join(mc,'libraries',art['path']))
+        elif ':' in lib.get('name',''):
+            g,a,v=lib['name'].split(':')[:3]
+            libs.append(os.path.join(mc,'libraries',g.replace('.','/'),a,v,a+'-'+v+'.jar'))
         for cl in dl.get('classifiers',{}).values():
             if 'natives-linux' in cl.get('path',''): libs.append(os.path.join(mc,'libraries',cl['path']))
 collect(mcj); collect(prof)
