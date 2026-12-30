@@ -73,7 +73,7 @@ public class AutoRenderMod implements ClientModInitializer {
                     ticks = 0;
                 }
                 case WAIT_LOADED -> {
-                    // ReplayMod ko replay load karne ka time do
+                    if (ticks % 60 == 0) LOG.info("[AutoRender] WAIT_LOADED ticks={} world={}", ticks, mc.world != null);
                     if (ticks > 5 && mc.world != null) {
                         state = State.RENDER;
                     } else if (ticks > 1200) {
