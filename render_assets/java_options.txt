@@ -22,7 +22,7 @@ toggleSprint:true
 darkMojangStudiosBackground:false
 hideLightningFlashes:false
 mouseSensitivity:0.4154929577464789
-fov:0.525
+fov:-0.25
 screenEffectScale:1.0
 fovEffectScale:0.0
 darknessEffectScale:1.0
