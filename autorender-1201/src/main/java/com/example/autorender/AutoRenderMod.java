@@ -3,7 +3,7 @@ package com.example.autorender;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.MinecraftClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,7 +52,7 @@ public class AutoRenderMod implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
     }
 
-    private void onTick(Minecraft mc) {
+    private void onTick(MinecraftClient mc) {
         if (state == State.IDLE || state == State.DONE) return;
         ticks++;
         try {
@@ -287,7 +287,7 @@ public class AutoRenderMod implements ClientModInitializer {
             }
         } catch (Exception ignored) {}
         state = State.DONE;
-        if (cfg.quitWhenDone) quitGame(Minecraft.getInstance());
+        if (cfg.quitWhenDone) quitGame(MinecraftClient.getInstance());
     }
 
     /**
@@ -295,7 +295,7 @@ public class AutoRenderMod implements ClientModInitializer {
      * method names = source names; reflection se "scheduleStop" (clean) ya "stop"
      * try karte hain taaki mapping-name pe hard dependency na ho.
      */
-    private static void quitGame(Minecraft mc) {
+    private static void quitGame(MinecraftClient mc) {
         try { mc.stop(); } catch (Throwable t) { LOG.warn("mc.stop failed", t); System.exit(0); }
     }
 }
