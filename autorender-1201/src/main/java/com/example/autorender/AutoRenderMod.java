@@ -117,7 +117,12 @@ public class AutoRenderMod implements ClientModInitializer {
                     && m.getParameterTypes()[0] == File.class) {
                 Object[] args = new Object[m.getParameterCount()];
                 args[0] = file;
-                return m.invoke(instance, args);
+                m.invoke(instance, args);
+                Method getter = findMethod(rmReplay, "getReplayHandler");
+                if (getter != null) return getter.invoke(instance);
+                Field f = rmReplay.getDeclaredField("replayHandler");
+                f.setAccessible(true);
+                return f.get(instance);
             }
         }
         throw new NoSuchMethodException("ReplayModReplay.startReplay(File) nahi mila");
