@@ -116,7 +116,7 @@ jobs:
         with:
           pattern: shard-*
           path: shards
-      - name: Trim 12 pre + 2 post frames each side, validate, stitch
+      - name: Trim 30 pre + 2 post frames each side, validate, stitch
         run: |
           python3 - <<'PY'
           import os,json,subprocess,glob
@@ -127,9 +127,9 @@ jobs:
             src=glob.glob(f'shards/shard-{k:02d}/out_segment_{k:02d}.mp4')[0]
             p=subprocess.run([FP,'-v','error','-count_frames','-select_streams','v:0','-show_entries','stream=nb_read_frames','-of','json',src],capture_output=True,text=True,check=True)
             raw=int(json.loads(p.stdout)['streams'][0]['nb_read_frames'])
-            assert raw>=n+13, (k,raw,n+13)
+            assert raw>=n+31, (k,raw,n+31)
             dst=f'trim_{k:02d}.mp4'
-            subprocess.run([FF,'-y','-v','error','-i',src,'-vf',f'trim=start_frame=12,setpts=PTS-STARTPTS','-frames:v',str(n),'-an','-c:v','libx264','-preset','medium','-crf','14','-pix_fmt','yuv420p','-r','60','-movflags','+faststart',dst],check=True)
+            subprocess.run([FF,'-y','-v','error','-i',src,'-vf',f'trim=start_frame=30,setpts=PTS-STARTPTS','-frames:v',str(n),'-an','-c:v','libx264','-preset','medium','-crf','14','-pix_fmt','yuv420p','-r','60','-movflags','+faststart',dst],check=True)
             p2=subprocess.run([FP,'-v','error','-count_frames','-select_streams','v:0','-show_entries','stream=nb_read_frames','-of','json',dst],capture_output=True,text=True,check=True)
             assert int(json.loads(p2.stdout)['streams'][0]['nb_read_frames'])==n
             segs.append(dst)

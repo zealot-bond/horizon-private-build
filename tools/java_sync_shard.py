@@ -36,7 +36,7 @@ def build_eval(orig_kfs):
         return [val(pos[j]) for j in range(3)], [val(rot[j]) for j in range(3)]
     return eval_at
 
-def main(src,outdir,nshards=19,fps=60,pre=12,post=2,total_frames=604,sample_ms=50):
+def main(src,outdir,nshards=19,fps=60,pre=30,post=2,total_frames=604,sample_ms=50):
     os.makedirs(outdir,exist_ok=True)
     z=zipfile.ZipFile(src)
     tl=json.loads(z.read('timelines.json'))
