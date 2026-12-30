@@ -209,6 +209,21 @@ public class AutoRenderMod implements ClientModInitializer {
 
         Class<?>[] pt = best.getParameterTypes();
         Object[] args = new Object[pt.length];
+        if (pt.length == 22) {
+            Object defMethod = enumValueLoose("com.replaymod.render.RenderSettings$RenderMethod", "DEFAULT", "BLEND");
+            Object defPreset = enumValueLoose("com.replaymod.render.RenderSettings$EncodingPreset", "MP4_CUSTOM", "MP4_DEFAULT", "MP4");
+            Object defAA = enumValueLoose("com.replaymod.render.RenderSettings$AntiAliasing", "NONE");
+            String presetVal = defPreset == null ? "" : defPreset.toString().toLowerCase().replace("mp4_", "");
+            args[0] = defMethod; args[1] = defPreset;
+            args[2] = cfg.width; args[3] = cfg.height; args[4] = cfg.fps;
+            args[5] = 20 << 20; args[6] = outFile; args[7] = true;
+            args[8] = false; args[9] = false; args[10] = false; args[11] = false;
+            args[12] = null; args[13] = 360; args[14] = 180;
+            args[15] = false; args[16] = false; args[17] = false;
+            args[18] = defAA; args[19] = ""; args[20] = presetVal; args[21] = false;
+            LOG.info("[AutoRender] RenderSettings 1.20.1 22-arg: w={} h={} fps={} file={} aa={}", cfg.width, cfg.height, cfg.fps, outFile, defAA);
+            return best.newInstance(args);
+        }
         for (int i = 0; i < pt.length; i++) args[i] = defaultFor(pt[i]);
 
         // Known positions heuristically set karo (type-match based):
