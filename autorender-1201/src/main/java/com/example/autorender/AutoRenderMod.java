@@ -213,7 +213,7 @@ public class AutoRenderMod implements ClientModInitializer {
             Object defMethod = enumValueLoose("com.replaymod.render.RenderSettings$RenderMethod", "DEFAULT", "BLEND");
             Object defPreset = enumValueLoose("com.replaymod.render.RenderSettings$EncodingPreset", "MP4_CUSTOM", "MP4_DEFAULT", "MP4");
             Object defAA = enumValueLoose("com.replaymod.render.RenderSettings$AntiAliasing", "NONE");
-            String presetVal = defPreset == null ? "" : defPreset.toString().toLowerCase().replace("mp4_", "");
+            String presetVal = defPreset == null ? "-y -f rawvideo -pix_fmt bgra -s %WIDTH%x%HEIGHT% -r %FPS% -i - %FILTERS% -an -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p "%FILENAME%"" : defPreset.getClass().getMethod("getValue").invoke(defPreset).toString();
             args[0] = defMethod; args[1] = defPreset;
             args[2] = cfg.width; args[3] = cfg.height; args[4] = cfg.fps;
             args[5] = 20 << 20; args[6] = outFile; args[7] = true;
