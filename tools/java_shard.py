@@ -39,7 +39,7 @@ def eval_cam(kfs,t):
             return pos,rot
     raise RuntimeError('eval failed')
 
-def main(src,outdir,shards=4,fps=60):
+def main(src,outdir,shards=4,fps=60,warmup=30):
     os.makedirs(outdir,exist_ok=True)
     z=zipfile.ZipFile(src)
     tl=json.loads(z.read('timelines.json'))
@@ -54,8 +54,9 @@ def main(src,outdir,shards=4,fps=60):
         return tsk[-1][1]+(time_ms-tsk[-1][0])
     cam=[(k['time'],k['properties']['camera:position'],k['properties']['camera:rotation']) for k in cam_track['keyframes']]
     start=real_of(cam[0][0]); end=real_of(cam[-1][0])
-    total_frames=round((end-start)*fps/1000)
-    print('keyframe real range',round(start),round(end),'frames',total_frames,'shards',shards)
+    total_frames=round((end-start)*fps/1000)+warmup*shards
+    start=start-warmup*1000/fps
+    print('keyframe real range',round(start),round(end),'frames',total_frames,'shards',shards,'warmup',warmup)
     per=math.ceil(total_frames/shards)
     plan=[]
     f=0
@@ -89,4 +90,4 @@ def main(src,outdir,shards=4,fps=60):
     z.close()
 
 if __name__=='__main__':
-    main(sys.argv[1],sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 4)
+    main(sys.argv[1],sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 4,int(sys.argv[4]) if len(sys.argv)>4 else 30)
