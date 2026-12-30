@@ -59,7 +59,7 @@ public class AutoRenderMod implements ClientModInitializer {
             switch (state) {
                 case WAIT_MENU -> {
                     // Title screen + thodi der ka buffer (resource load hone do)
-                    if (mc.screen != null && ticks > 60) {
+                    if (mc.currentScreen != null && ticks > 60) {
                         state = State.START;
                     }
                 }
@@ -74,7 +74,7 @@ public class AutoRenderMod implements ClientModInitializer {
                 }
                 case WAIT_LOADED -> {
                     // ReplayMod ko replay load karne ka time do
-                    if (ticks > 100 && mc.level != null) {
+                    if (ticks > 100 && mc.world != null) {
                         state = State.RENDER;
                     } else if (ticks > 1200) {
                         fail("replay 60s me load nahi hua");
