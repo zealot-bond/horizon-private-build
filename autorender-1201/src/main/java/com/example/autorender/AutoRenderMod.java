@@ -94,8 +94,7 @@ public class AutoRenderMod implements ClientModInitializer {
             }
         } catch (Throwable t) {
             Throwable root = t.getCause() != null ? t.getCause() : t;
-            fail("exception: " + root + "
-" + java.util.Arrays.toString(root.getStackTrace()));
+            fail("exception: " + root + " | " + java.util.Arrays.toString(root.getStackTrace()));
             LOG.error("[AutoRender] state " + state + " me crash", t);
         }
     }
