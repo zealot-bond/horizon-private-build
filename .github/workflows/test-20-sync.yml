@@ -116,7 +116,7 @@ jobs:
         with:
           pattern: shard-*
           path: shards
-      - name: Trim 30 pre + 2 post frames each side, validate, stitch
+      - name: Trim 30 pre + 6 post frames each side, validate, stitch
         run: |
           python3 - <<'PY'
           import os,json,subprocess,glob
