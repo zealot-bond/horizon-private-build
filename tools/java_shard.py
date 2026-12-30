@@ -39,7 +39,7 @@ def eval_cam(kfs,t):
             return pos,rot
     raise RuntimeError('eval failed')
 
-def main(src,outdir,shards=4,fps=60,warmup=30):
+def main(src,outdir,shards=4,warmup=30,fps=60):
     os.makedirs(outdir,exist_ok=True)
     z=zipfile.ZipFile(src)
     tl=json.loads(z.read('timelines.json'))
