@@ -143,7 +143,7 @@ public class AutoRenderMod implements ClientModInitializer {
         } else {
             for (Method m : replayFile.getClass().getMethods()) {
                 if (m.getName().equals("getTimelines") && m.getParameterCount() == 1) {
-                    Object reg = m.getParameterTypes()[0].getDeclaredConstructor().newInstance();
+                    Object reg = Class.forName("com.replaymod.simplepathing.SPTimeline").getDeclaredConstructor().newInstance();
                     timelinesObj = m.invoke(replayFile, reg);
                     break;
                 }
