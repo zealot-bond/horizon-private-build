@@ -7,7 +7,7 @@ index 13c2e0e9..ef6c04b2 100644
  /// a hook's 100. Process-wide: the calls it covers run on the game's own threads.
  pub(crate) static CALL_BUDGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 -const WALL_BACKSTOP: std::time::Duration = std::time::Duration::from_secs(5);
-+const WALL_BACKSTOP: std::time::Duration = std::time::Duration::from_secs(30);
++const WALL_BACKSTOP: std::time::Duration = std::time::Duration::from_secs(120);
  fn thread_cpu() -> Option<std::time::Duration> {
      #[cfg(unix)]
      {
@@ -16,7 +16,7 @@ index 13c2e0e9..ef6c04b2 100644
                  } else {
                      match CALL_BUDGET.load(Ordering::Relaxed) {
 -                        0 => 100,
-+                        0 => horizon_mod_runtime::MAX_GUEST_CALL_BUDGET_MILLIS,
++                        0 => 120_000,
                          budget => budget,
                      }
                  };

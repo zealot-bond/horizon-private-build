@@ -15,6 +15,7 @@ jobs:
           git rev-parse HEAD > ../commit.txt
           git apply ../horizon-recordable-privacy-patch.diff
           git apply ../horizon-replay-skin-patch.diff
+          git apply ../horizon-f8-budget-patch.diff
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: horizon -> target
