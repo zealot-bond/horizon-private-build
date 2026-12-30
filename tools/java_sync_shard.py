@@ -56,7 +56,7 @@ def main(src,outdir,nshards=19,fps=60,pre=12,post=2,total_frames=604,sample_ms=5
         if not ts_ms or ts_ms[-1]!=round(dur): ts_ms.append(round(dur))
         ckeys=[]
         for t in ts_ms:
-            p,r=ev(rs+t)
+            p,r=ev(rs-ts0+t)
             ckeys.append({'time':t,'properties':{'camera:position':p,'camera:rotation':r}})
         new_ts=[{'time':0,'properties':{'timestamp':round(rs)}},{'time':round(dur),'properties':{'timestamp':round(re)}}]
         new_tl={tid:[
