@@ -1,0 +1,110 @@
+name: All-in-one low-res overview (scene locator)
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_seconds:
+        description: 'If > 0, render only the first N seconds for validation'
+        required: false
+        default: '0'
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: System deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libegl1 x11-utils ffmpeg
+      - name: Fetch Minecraft 1.20.1 + Fabric profile
+        run: |
+          python3 scripts/fetch_mc.py mc 1.20.1
+          curl -fsSL https://meta.fabricmc.net/v2/versions/loader/1.20.1/0.20.1/profile/json -o fabric.json
+          python3 - <<'PY'
+          import json,os,urllib.request
+          d=json.load(open('fabric.json'))
+          for lib in d.get('libraries',[]):
+              a=lib.get('downloads',{}).get('artifact')
+              if a:
+                  p=os.path.join('mc','libraries',a['path']); url=a['url']
+              elif ':' in lib.get('name',''):
+                  g,art,v=lib['name'].split(':')[:3]
+                  rel=os.path.join(g.replace('.','/'),art,v,art+'-'+v+'.jar')
+                  p=os.path.join('mc','libraries',rel); url=lib['url'].rstrip('/')+'/'+rel
+              else: continue
+              os.makedirs(os.path.dirname(p),exist_ok=True)
+              if not os.path.exists(p):
+                  with urllib.request.urlopen(url,timeout=120) as r, open(p,'wb') as o: o.write(r.read())
+          PY
+      - name: Prepare high-settings render instance
+        run: |
+          mkdir -p game/mods game/config game/shaderpacks game/replay_recordings game/replay_videos
+          python3 - <<'PY'
+          import json,os,urllib.request
+          for vid in json.load(open('mods-1201.json')):
+            with urllib.request.urlopen('https://api.modrinth.com/v2/version/'+vid,timeout=30) as r: d=json.load(r)
+            f=next(x for x in d['files'] if x['primary'])
+            req=urllib.request.Request(f['url'],headers={'User-Agent':'render'})
+            with urllib.request.urlopen(req,timeout=120) as r, open(os.path.join('game/mods',f['filename']),'wb') as o: o.write(r.read())
+          PY
+          cp render_assets/autorender-1.0.0.jar game/mods/
+          
+          cp render_assets/java_options.txt game/options.txt
+          printf 'colorSpace=SRGB\nshaderPack=\nenableShaders=false\n' > game/config/iris.properties
+          TEST_SEC="${{ github.event.inputs.test_seconds || '0' }}"
+          REPLAY=allinone_v3.mcpr
+          if [ "$TEST_SEC" -gt 0 ]; then
+            python3 - "$TEST_SEC" <<'PY'
+          import sys,zipfile,json,copy
+          cut=int(sys.argv[1])*1000
+          src='input/allinone_spliced.mcpr'; dst='input/allinone_test.mcpr'
+          z=zipfile.ZipFile(src)
+          tl=json.loads(z.read('timelines.json')); tid,t=next(iter(tl.items()))
+          t[0]['keyframes']=[{'time':0,'properties':{'timestamp':0}},{'time':cut,'properties':{'timestamp':cut}}]
+          t[1]['keyframes']=[k for k in t[1]['keyframes'] if k['time']<=cut]
+          t[1]['segments']=[0]*(len(t[1]['keyframes'])-1)
+          with zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED) as zo:
+            for item in z.infolist():
+              data=json.dumps({tid:t},separators=(',',':')).encode() if item.filename=='timelines.json' else z.read(item.filename)
+              zo.writestr(copy.copy(item),data)
+          PY
+            REPLAY=allinone_test.mcpr
+          fi
+          cp "input/$REPLAY" game/replay_recordings/
+          cat > game/config/autorender.properties <<EOF
+          replay=$REPLAY
+          timeline=
+          width=320
+          height=180
+          fps=4
+          outputDir=$PWD/game/replay_videos
+          doneMarker=$PWD/game/replay_videos/.done
+          quitWhenDone=true
+          EOF
+      - name: Render continuous clip
+        run: |
+          timeout 1800 env MESA_GL_VERSION_OVERRIDE=4.6 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1920x1080x24" \
+            python3 tools/java_launch.py --mc "$PWD/mc" --profile "$PWD/fabric.json" --game "$PWD/game" \
+            --java "$JAVA_HOME/bin/java" --width 1920 --height 1080 > render.log 2>&1 || true
+          cat game/replay_videos/.autorender_error 2>/dev/null || true
+          grep -i AutoRender render.log | tail -10 || true
+          test -f game/replay_videos/.done
+          NAME=$(basename game/replay_videos/*.mp4)
+          cp "game/replay_videos/$NAME" final.mp4
+          ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=width,height,pix_fmt,r_frame_rate,nb_read_frames:format=duration,size -of json final.mp4
+          ffmpeg -v error -i final.mp4 -f null -
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allinone-v3-preview
+          path: |
+            final.mp4
+            render.log
+          if-no-files-found: warn
+          retention-days: 3
